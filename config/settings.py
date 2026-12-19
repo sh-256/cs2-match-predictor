@@ -15,12 +15,16 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Make the ML package (src/) importable from the Django app.
 sys.path.insert(0, str(BASE_DIR))
+
+# Local development secrets; real environment variables take precedence.
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -57,6 +61,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'drf_spectacular',
     'predictor',
 ]
 
@@ -117,6 +123,39 @@ CACHES = {
 
 # How long (seconds) to cache a player's fetched stats.
 PLAYER_STATS_TTL = int(os.environ.get("PLAYER_STATS_TTL", 3600))
+
+
+# REST API (predictor/api/)
+# Comma-separated secrets; a request sends one as "Authorization: Bearer <key>".
+# With none set, the endpoints that need a key reject every request.
+API_KEYS = [k.strip() for k in os.environ.get("API_KEYS", "").split(",") if k.strip()]
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['predictor.api.auth.ApiKeyAuthentication'],
+    # Closed by default: public endpoints opt out explicitly.
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    # Counted in the default cache, so limits are per process (see CACHES).
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/min',    # per IP
+        'user': '120/min',   # per API key
+        'faceit': '10/min',  # endpoints that can call the rate-limited FACEIT API
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'CS2 Match Predictor API',
+    'DESCRIPTION': 'Calibrated win probabilities for CS2 matches between FACEIT players.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
 
 
 # Password validation

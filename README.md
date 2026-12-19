@@ -113,6 +113,39 @@ primitives in `src/features.py` against one shared `MODEL_FEATURE_COLS` column
 list and order — so a feature vector means the same thing at training time and
 at serving time, by construction rather than by discipline.
 
+### REST API
+
+The same predictions are available as JSON under `/api/v1/`, built with Django
+REST Framework. Interactive docs, generated from the code (OpenAPI), are at
+**[/api/v1/docs](https://cs2-match-predictor.onrender.com/api/v1/docs)**.
+
+| Method and path | Returns | API key |
+|---|---|---|
+| `GET /api/v1/predict?team_a=…&team_b=…` | Win probability for two line-ups (five comma-separated nicknames each); saves nothing | – |
+| `GET /api/v1/players/{nickname}` | A player's Elo and recent form | – |
+| `GET /api/v1/matches?date_from=&date_to=&winner=` | The 5,000-match dataset, filtered and paginated | – |
+| `GET /api/v1/matches/{match_id}` | One match | – |
+| `GET /api/v1/model/metrics` | Held-out and walk-forward results vs the Elo formula | – |
+| `POST /api/v1/predictions` | Predicts and saves; `201` with a `Location` header | yes |
+| `GET /api/v1/predictions`, `/predictions/{id}` | Saved predictions | yes |
+
+```bash
+curl "http://localhost:8000/api/v1/matches?winner=team_a&page_size=5"
+
+curl -X POST http://localhost:8000/api/v1/predictions \
+  -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
+  -d '{"team_a": ["n1","n2","n3","n4","n5"], "team_b": ["n6","n7","n8","n9","n10"]}'
+```
+
+- **Errors mean one thing each.** `400` invalid input, `401` missing or wrong
+  key, `404` no such resource, `422` valid request naming unknown players,
+  `429` rate limited, `502` FACEIT is down.
+- **Rate limits** are tighter (10/min) on endpoints that can call FACEIT, so one
+  client can't burn the shared upstream quota.
+- **HTTP caching.** Dataset and metrics responses carry `Cache-Control` and an
+  `ETag`, so an unchanged resource costs a `304` with no body.
+- **Keys** come from the `API_KEYS` environment variable (comma-separated).
+
 ### Scaling decision: caching the slow external API
 
 A single prediction makes **10 calls** to the rate-limited FACEIT API (~5–6s
@@ -140,6 +173,7 @@ src/                    # ML library (no web dependencies)
   predict.py            #   matchup → win probability
 config/                 # Django project (settings, urls)
 predictor/              # Django app: views, forms, services (cache+model+metrics), tests
+  api/                  #   REST API: endpoints, validation, API-key auth
 data/processed/         # committed: matches.csv, best_model.joblib, elo_features.csv, metrics.json
 reports/                # reliability diagram
 docs/                   # screenshot used in this README
@@ -200,4 +234,4 @@ Run the tests:
 
 ## Tech stack
 
-Python · scikit-learn · XGBoost · pandas · Django · FACEIT Data API
+Python · scikit-learn · XGBoost · pandas · Django · Django REST Framework · FACEIT Data API

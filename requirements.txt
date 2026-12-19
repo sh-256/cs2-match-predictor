@@ -1,8 +1,12 @@
 pandas
-scikit-learn
+# Must match the version that saved best_model.joblib: 1.10 loads it with only a
+# warning but returns wrong probabilities. Retrain (src.train) when changing this.
+scikit-learn==1.9.0
 requests
 python-dotenv
 django
+djangorestframework
+drf-spectacular
 gunicorn
 whitenoise
 dj-database-url
