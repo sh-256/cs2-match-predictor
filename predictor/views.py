@@ -6,7 +6,7 @@ from src.features import FEATURE_KEYS
 
 from .forms import TEAM_SIZE, MatchForm, field_names
 from .models import PredictionLog
-from .services import get_metrics, run_prediction
+from .services import get_metrics, run_prediction, save_prediction
 
 COIN_FLIP_BAND = 0.05  # |prob - 0.5| below this is "too close to call"
 
@@ -14,18 +14,7 @@ COIN_FLIP_BAND = 0.05  # |prob - 0.5| below this is "too close to call"
 def _result_context(team_a, team_b, prediction):
     """Shape a prediction dict into template-friendly values and log it."""
     prob_a = prediction["prob_a"]
-    if prob_a >= 0.5:
-        favored, confidence = "Team A", prob_a
-    else:
-        favored, confidence = "Team B", 1 - prob_a
-
-    PredictionLog.objects.create(
-        team_a=", ".join(team_a),
-        team_b=", ".join(team_b),
-        prob_a=prob_a,
-        favored=favored,
-        confidence=confidence,
-    )
+    log = save_prediction(team_a, team_b, prob_a)
 
     rows = [
         {
@@ -52,8 +41,8 @@ def _result_context(team_a, team_b, prediction):
     return {
         "prob_a": prob_a,
         "prob_a_pct": round(prob_a * 100),
-        "favored": favored,
-        "confidence_pct": round(confidence * 100),
+        "favored": log.favored,
+        "confidence_pct": round(log.confidence * 100),
         "coin_flip": abs(prob_a - 0.5) < COIN_FLIP_BAND,
         "rows": rows,
         "elo": elo,

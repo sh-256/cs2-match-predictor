@@ -38,6 +38,10 @@ class FaceitError(RuntimeError):
     """Raised when the FACEIT API returns an error or unexpected data."""
 
 
+class PlayerNotFound(FaceitError):
+    """Raised when FACEIT has no such player, or no CS2 matches for them."""
+
+
 def _session(api_key: str | None = None) -> requests.Session:
     """Build a requests session with the bearer auth header attached."""
     key = api_key or os.environ.get("FACEIT_API_KEY")
@@ -70,10 +74,11 @@ def _get(session: requests.Session, path: str, params: dict[str, Any] | None = N
             time.sleep(2 ** attempt)  # 1s, 2s, 4s, 8s
             continue
         if resp.status_code == 404:
-            raise FaceitError(f"Not found: {path} (params={params})")
+            raise PlayerNotFound(f"Not found: {path} (params={params})")
         if resp.status_code == 401:
             raise FaceitError("Unauthorized — check that FACEIT_API_KEY is valid.")
-        resp.raise_for_status()
+        if not resp.ok:
+            raise FaceitError(f"FACEIT returned HTTP {resp.status_code} on {path}.")
         return resp.json()
     raise FaceitError(f"Repeated failures on {path}; giving up.")
 
@@ -188,7 +193,7 @@ def get_player_stats(
     player_id = profile["player_id"]
     items = get_match_stats_items(player_id, session, limit=limit)
     if not items:
-        raise FaceitError(f"No recent {GAME_ID} matches found for '{username}'.")
+        raise PlayerNotFound(f"No recent {GAME_ID} matches found for '{username}'.")
 
     return {
         "username": username,

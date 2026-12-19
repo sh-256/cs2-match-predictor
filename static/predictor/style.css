@@ -305,3 +305,4 @@ th { color: var(--muted); font-weight: 600; text-transform: uppercase; letter-sp
 ::selection { background: var(--accent); color: #17120a; }
 
 footer { margin-top: 3rem; color: var(--muted); font-size: 0.85rem; }
+footer a { color: inherit; }

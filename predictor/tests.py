@@ -1,10 +1,13 @@
 from unittest.mock import patch
 
+import pandas as pd
+from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
 from src.faceit_api import FaceitError
+from src.features import MODEL_FEATURE_COLS
 
 from . import services
 from .models import PredictionLog
@@ -47,6 +50,18 @@ class ServiceTests(TestCase):
     def test_run_prediction_raises_on_bad_player(self, _mock):
         with self.assertRaises(FaceitError):
             services.run_prediction(TEAM_A, TEAM_B)
+
+
+class SavedModelTests(TestCase):
+    def test_saved_model_still_scores_the_dataset_correctly(self):
+        """A mismatched scikit-learn can load the model yet return wrong numbers."""
+        data = settings.BASE_DIR / "data" / "processed"
+        df = pd.read_csv(data / "matches.csv").merge(
+            pd.read_csv(data / "elo_features.csv"), on="match_id"
+        )
+        probs = services.get_model().predict_proba(df[MODEL_FEATURE_COLS])[:, 1]
+        self.assertAlmostEqual(probs.mean(), df["label"].mean(), delta=0.02)
+        self.assertGreater(((probs >= 0.5) == df["label"]).mean(), 0.65)
 
 
 class ViewTests(TestCase):
